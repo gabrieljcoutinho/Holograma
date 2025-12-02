@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bateria Holográfica 3D (HTML/CSS/JS)</title>
+  <style>
+    :root{
+      --bg:#0a0f14;
+      --holo:#00fff0;
+      --holo-2:#00bcd4;
+      --holo-3:#4df7ff;
+      --percent:68; /* valor inicial: 0–100 */
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      background: radial-gradient(1200px 50% at 50% 110%, #001018 0 60%, #000 100%), var(--bg);
+      color:#dff;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      display:grid; place-items:center;
+      overflow:hidden;
+    }
+
+    .wrap{
+      width:min(1100px, 96vw);
+      height:min(680px, 92vh);
+      display:grid;
+      grid-template-columns: 1fr 340px;
+      gap:32px;
+      padding:22px;
+    }
+
+    /* Painel de controle */
+    .panel{
+      backdrop-filter: blur(4px);
+      background: linear-gradient(180deg, rgba(0,255,255,.07), rgba(0,255,255,.03));
+      border:1px solid rgba(0,255,255,.25);
+      box-shadow: 0 0 40px rgba(0,255,255,.15) inset, 0 0 20px rgba(0,255,255,.2);
+      border-radius:16px;
+      padding:18px 16px 14px;
+    }
+    .panel h2{margin:6px 0 14px;font-weight:700;letter-spacing:.4px}
+    .panel .row{margin:12px 0}
+    .panel label{font-size:14px;opacity:.85}
+    .panel input[type="range"]{width:100%}
+    .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+    button{
+      cursor:pointer;
+      border:1px solid rgba(0,255,255,.35);
+      background: linear-gradient(180deg, rgba(0,255,255,.18), rgba(0,255,255,.05));
+      color:#dff; padding:8px 12px; border-radius:10px;
+      box-shadow: 0 0 0 0 rgba(0,255,255,.0), inset 0 0 20px rgba(0,255,255,.08);
+      transition:.2s ease;
+    }
+    button:hover{ box-shadow: 0 0 16px rgba(0,255,255,.25), inset 0 0 28px rgba(0,255,255,.12) }
+    button:active{ transform: translateY(1px) scale(.99) }
+
+    .readouts{
+      display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; font-size:14px
+    }
+    .card{
+      background: linear-gradient(180deg, rgba(0,255,255,.08), rgba(0,255,255,.03));
+      border:1px dashed rgba(0,255,255,.25);
+      border-radius:10px; padding:10px 12px
+    }
+
+    /* Palco 3D */
+    .stage{
+      position:relative;
+      border-radius:18px;
+      overflow:hidden;
+      background: radial-gradient(60% 80% at 50% 25%, rgba(0,255,255,.06), transparent 60%),
+                    linear-gradient(180deg, rgba(0,255,255,.05), rgba(0,255,255,.02));
+      border:1px solid rgba(0,255,255,.2);
+      box-shadow: 0 0 40px rgba(0,255,255,.14) inset, 0 0 60px rgba(0,255,255,.1);
+      display:grid; place-items:center;
+      perspective: 1300px;
+      min-height: 420px;
+    }
+
+    /* Projeter de base */
+    .projector{
+      position:absolute; bottom:32px; left:50%; transform:translateX(-50%);
+      width:min(60%, 560px); height:40px; border-radius:999px;
+      background: radial-gradient(120% 220% at 50% 0%, rgba(0,255,255,.35), rgba(0,255,255,.0) 55%),
+                    radial-gradient(80% 100% at 50% 100%, rgba(0,255,255,.25), rgba(0,0,0,.0) 70%);
+      filter: blur(1.1px);
+      box-shadow: 0 0 80px rgba(0,255,255,.25);
+      outline:1px solid rgba(0,255,255,.2);
+    }
+
+    /* Coluna de luz do projetor */
+    .beam{
+      position:absolute; bottom:52px; left:50%; transform:translateX(-50%);
+      width:min(52%, 520px); height: 62%;
+      background: radial-gradient(40% 14% at 50% 100%, rgba(0,255,255,.45), rgba(0,255,255,.0) 70%),
+                    linear-gradient(180deg, rgba(0,255,255,.18), rgba(0,255,255,.02));
+      mask: radial-gradient(120% 100% at 50% 100%, black 40%, transparent 66%);
+      filter: blur(0.6px);
+      pointer-events:none;
+      animation: shimmer 3.6s linear infinite;
+    }
+
+    @keyframes shimmer{
+      0%{opacity:.55}
+      50%{opacity:.85}
+      100%{opacity:.55}
+    }
+
+    /* Holograma da bateria */
+    .battery3d{
+      position:relative;
+      width: 420px;
+      transform-style: preserve-3d;
+      transform: translateY(-8px); /* Alterado para remover a inclinação */
+      filter: drop-shadow(0 20px 30px rgba(0,255,255,.25));
+    }
+
+    /* Anel de progresso (em volta) */
+    .ring{
+      --p: calc(var(--percent) * 1%);
+      width: 460px; height: 460px; border-radius: 50%;
+      position:absolute; inset:0; margin:auto; pointer-events:none;
+      mask: radial-gradient(50% 50% at 50% 50%, transparent 60%, black 62%);
+      animation: ringGlow 4.5s ease-in-out infinite;
+    }
+    @keyframes ringGlow{50%{filter:brightness(1.2)} }
+
+    /* Corpo da bateria */
+    .battery{
+      position:relative; margin:0 auto; width: 300px; height: 160px; border-radius: 18px;
+      background: linear-gradient(180deg, rgba(0,255,255,.14), rgba(0,255,255,.06));
+      border:1.5px solid rgba(0,255,255,.65);
+      box-shadow: 0 0 60px rgba(0,255,255,.36) inset, 0 0 30px rgba(0,255,255,.25);
+      overflow:hidden;
+      transform: translateZ(40px);
+    }
+
+    /* Tampa (polo positivo) */
+    .cap{
+      position:absolute; right:-26px; top:40px; width: 36px; height: 80px; border-radius:10px;
+      background: linear-gradient(180deg, rgba(0,255,255,.24), rgba(0,255,255,.08));
+      border:1.5px solid rgba(0,255,255,.6);
+      box-shadow: 0 0 24px rgba(0,255,255,.35), inset 0 0 24px rgba(0,255,255,.25);
+      transform: translateZ(36px) rotateY(-2deg);
+    }
+
+    /* Malha (wireframe) */
+    .grid{ position:absolute; inset:0;
+      background:
+        repeating-linear-gradient(90deg, rgba(0,255,255,.18) 0 1px, rgba(0,255,255,.04) 1px 22px),
+        repeating-linear-gradient(0deg, rgba(0,255,255,.18) 0 1px, rgba(0,255,255,.04) 1px 22px);
+      mix-blend-mode: screen;
+      opacity:.45;
+      transform: translateZ(46px);
+    }
+
+    /* Linhas horizontais que escaneiam (efeito holograma) */
+    .scan{ position:absolute; inset:0; background:
+      repeating-linear-gradient(0deg, rgba(0,255,255,.22) 0 1px, rgba(0,255,255,0) 1px 4px);
+      animation: scan 2.8s linear infinite; opacity:.5; transform: translateZ(50px);
+    }
+    @keyframes scan{ to{ background-position-y: -200px } }
+
+    /* Preenchimento da bateria controlado por --percent */
+    .fill{
+      --p: calc(var(--percent) * 1%);
+      position:absolute; left:6px; top:6px; bottom:6px; border-radius:12px;
+      width: calc( (var(--p) * (100% - 12px)) / 100 );
+      outline: 1px solid rgba(0,255,255,.4);
+      transform: translateZ(30px);
+    }
+
+    /* Brilhos e particulas */
+    .sparkles{ position:absolute; inset:0; pointer-events:none; mix-blend-mode: screen; opacity:.7; }
+    .sparkles::before, .sparkles::after{
+      content:""; position:absolute; inset:-30%;
+      background:
+        radial-gradient(4px 4px at 20% 70%, rgba(255,255,255,.9), transparent 60%),
+        radial-gradient(5px 5px at 70% 30%, rgba(255,255,255,.9), transparent 60%),
+        radial-gradient(3px 3px at 40% 50%, rgba(255,255,255,.9), transparent 60%),
+        radial-gradient(6px 6px at 80% 60%, rgba(255,255,255,.9), transparent 60%);
+      animation: floatStars 9s linear infinite;
+      filter: drop-shadow(0 0 10px var(--holo));
+    }
+    .sparkles::after{ animation-duration: 12s; opacity:.5 }
+    @keyframes floatStars{ to{ transform: translateY(-12%) } }
+
+    /* Valor numérico flutuante */
+    .value{
+      position:absolute; top:-56px; left:50%; transform: translateX(-50%) translateZ(60px);
+      font-size: clamp(22px, 3.2vw, 34px);
+      letter-spacing:.5px;
+    }
+
+    /* --- ESTADOS DE COR --- */
+
+    /* Verde (50% a 100%) */
+    .battery.green .fill {
+      box-shadow: 0 0 24px rgba(0, 255, 255, 0.55), 0 0 80px rgba(0, 255, 255, 0.25) inset;
+      background: linear-gradient(90deg, rgba(0, 255, 255, 0.25), rgba(0, 255, 255, 0.6), rgba(0, 255, 255, 0.25));
+    }
+    .ring.green {
+      background: conic-gradient(from -90deg, var(--holo) 0 var(--p), rgba(0, 255, 255, 0.12) var(--p) 100%);
+      box-shadow: 0 0 60px rgba(0, 255, 255, 0.08) inset, 0 0 80px rgba(0, 255, 255, 0.2);
+    }
+    .value.green {
+      text-shadow: 0 0 18px var(--holo), 0 0 6px var(--holo-3);
+      filter: drop-shadow(0 0 24px rgba(0, 255, 255, 0.35));
+    }
+
+    /* Amarelo (20% a 49%) */
+    .battery.yellow .fill {
+      box-shadow: 0 0 24px rgba(255, 255, 0, 0.7), 0 0 80px rgba(255, 255, 0, 0.25) inset;
+      background: linear-gradient(90deg, rgba(255, 255, 0, 0.35), rgba(255, 255, 0, 0.75), rgba(255, 255, 0, 0.35));
+    }
+    .ring.yellow {
+      background: conic-gradient(from -90deg, #ffff00 0 calc(var(--percent) * 1%), rgba(255, 255, 0, 0.28) calc(var(--percent) * 1%) 100%);
+      box-shadow: 0 0 60px rgba(255, 255, 0, 0.18) inset, 0 0 90px rgba(255, 255, 0, 0.2);
+    }
+    .value.yellow {
+      text-shadow: 0 0 18px #ffff00, 0 0 6px #ffff80;
+      filter: drop-shadow(0 0 24px rgba(255, 255, 0, 0.35));
+    }
+
+    /* Vermelho (0% a 19%) */
+    .battery.red .fill{
+      box-shadow: 0 0 24px rgba(255,80,80,.7), 0 0 80px rgba(255,0,0,.25) inset;
+      background: linear-gradient(90deg, rgba(255,60,60,.35), rgba(255,80,80,.75), rgba(255,60,60,.35));
+    }
+    .battery.red{
+      border-color: rgba(255,80,80,.8);
+    }
+    .ring.red{
+      background: conic-gradient(from -90deg, #ff6b6b 0 calc(var(--percent)*1%), rgba(255,120,120,.28) calc(var(--percent)*1%) 100%);
+      box-shadow: 0 0 60px rgba(255,60,60,.18) inset, 0 0 90px rgba(255,60,60,.2);
+    }
+    .value.red {
+      text-shadow: 0 0 18px #ff6b6b, 0 0 6px #ffaaaa;
+      filter: drop-shadow(0 0 24px rgba(255, 80, 80, 0.35));
+    }
+
+    /* Estado crítico visual */
+    .battery[aria-valuenow="0"] .fill{display:none}
+
+    /* Responsivo */
+    @media (max-width: 980px){
+      .wrap{ grid-template-columns: 1fr; height: 100vh; }
+      .stage{ min-height: 58vh }
+      .panel{ order:-1 }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="stage">
+      <div class="projector"></div>
+      <div class="beam"></div>
+
+      <div class="battery3d" aria-hidden="true">
+        <div class="ring" id="ring"></div>
+        <div class="value" id="valueLabel">68%</div>
+        <div class="battery" id="battery"
+              role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="68"
+              aria-label="Carga da bateria">
+          <div class="cap"></div>
+          <div class="fill" id="fill"></div>
+          <div class="grid"></div>
+          <div class="scan"></div>
+          <div class="sparkles"></div>
+        </div>
+      </div>
+    </div>
+
+    <aside class="panel">
+      <h2>Controles do Holograma</h2>
+      <div class="row">
+        <label for="range">Nível da bateria: <strong id="pct">68%</strong></label>
+        <input id="range" type="range" min="0" max="100" value="68" />
+      </div>
+      <div class="btns">
+        <button id="play">Auto (carregar)</button>
+        <button id="drain">Auto (descargar)</button>
+        <button id="stop">Parar</button>
+        <button id="pulse">Pulso holográfico</button>
+        <button id="randomize">Valor aleatório</button>
+      </div>
+      <div class="readouts">
+        <div class="card">Estado: <strong id="state">manual</strong></div>
+        <div class="card">Atenção: <strong id="warn">—</strong></div>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const root = document.documentElement;
+    const range = document.getElementById('range');
+    const pct = document.getElementById('pct');
+    const valueLabel = document.getElementById('valueLabel');
+    const battery = document.getElementById('battery');
+    const state = document.getElementById('state');
+    const warn = document.getElementById('warn');
+    const ring = document.getElementById('ring');
+
+    let timer = null;
+    let dir = 1;
+
+    function setPercent(val) {
+      val = Math.max(0, Math.min(100, Number(val)));
+      root.style.setProperty('--percent', val);
+      battery.setAttribute('aria-valuenow', String(val));
+      pct.textContent = val + '%';
+      valueLabel.textContent = val + '%';
+
+      // Remove todas as classes de cor primeiro para evitar conflitos
+      battery.classList.remove('green', 'yellow', 'red');
+      ring.classList.remove('green', 'yellow', 'red');
+      valueLabel.classList.remove('green', 'yellow', 'red');
+
+      // Adiciona a classe de cor correta com base no valor
+      if (val >= 50) {
+        battery.classList.add('green');
+        ring.classList.add('green');
+        valueLabel.classList.add('green');
+        warn.textContent = '—';
+      } else if (val >= 20) {
+        battery.classList.add('yellow');
+        ring.classList.add('yellow');
+        valueLabel.classList.add('yellow');
+        warn.textContent = 'Atenção';
+      } else {
+        // 0 a 19%
+        battery.classList.add('red');
+        ring.classList.add('red');
+        valueLabel.classList.add('red');
+        warn.textContent = 'Nível crítico';
+      }
+    }
+
+    range.addEventListener('input', e=>{
+      stopAuto();
+      state.textContent = 'manual';
+      setPercent(e.target.value);
+    });
+
+    function stopAuto(){ if(timer){ clearInterval(timer); timer=null; } }
+
+    document.getElementById('stop').onclick = ()=>{ stopAuto(); state.textContent = 'manual' };
+
+    document.getElementById('play').onclick = ()=>{
+      stopAuto(); state.textContent = 'carregando'; dir = 1;
+      timer = setInterval(()=>{
+        const v = Number(getComputedStyle(root).getPropertyValue('--percent'));
+        if(v>=100) dir=-1; // faz um pequeno bounce
+        setPercent(v + 1*dir);
+        range.value = Number(getComputedStyle(root).getPropertyValue('--percent'));
+      }, 60);
+    };
+
+    document.getElementById('drain').onclick = ()=>{
+      stopAuto(); state.textContent = 'descargando'; dir = -1;
+      timer = setInterval(()=>{
+        const v = Number(getComputedStyle(root).getPropertyValue('--percent'));
+        if(v<=0) dir=1; // bounce
+        setPercent(v + 1*dir);
+        range.value = Number(getComputedStyle(root).getPropertyValue('--percent'));
+      }, 60);
+    };
+
+    document.getElementById('randomize').onclick = ()=>{
+      stopAuto(); state.textContent = 'manual';
+      const r = Math.floor(Math.random()*101);
+      setPercent(r);
+      range.value = r;
+    };
+
+    document.getElementById('pulse').onclick = ()=>{
+      // breve animação de pulso no anel
+      ring.animate([
+        { filter:'brightness(1)', transform:'scale(1)' },
+        { filter:'brightness(1.6)', transform:'scale(1.02)' },
+        { filter:'brightness(1)', transform:'scale(1)' },
+      ], { duration: 650, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    };
+
+    // inicia com o valor inicial do CSS
+    setPercent(getComputedStyle(root).getPropertyValue('--percent'));
+  </script>
+</body>
+</html>
